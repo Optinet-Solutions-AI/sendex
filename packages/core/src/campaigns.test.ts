@@ -140,6 +140,7 @@ describe("timezones and countries", () => {
     expect(timezoneForCountry("ES")).toBe("Europe/Madrid");
     expect(timezoneForCountry("gb")).toBe("Europe/London");
     expect(timezoneForCountry("NZ")).toBe("Pacific/Auckland");
+    expect(timezoneForCountry("NO")).toBe("Europe/Oslo");
     expect(timezoneForCountry("XX")).toBe("UTC");
   });
 

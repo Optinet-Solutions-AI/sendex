@@ -62,6 +62,9 @@ describe("wording", () => {
     expect(openCountriesHint(["GB", "ES", "DE"])).toBe(
       "Only United Kingdom, Spain and Germany are open for now. The other countries are shown but cannot be picked.",
     );
+    expect(openCountriesHint(["GB", "IT", "CA", "NO"])).toBe(
+      "Only United Kingdom, Italy, Canada and Norway are open for now. The other countries are shown but cannot be picked.",
+    );
   });
 
   it("has no hint when every country is open", () => {

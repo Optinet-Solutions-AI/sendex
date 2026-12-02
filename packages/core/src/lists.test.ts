@@ -105,7 +105,11 @@ describe("countriesList", () => {
   it("lists the twenty supported countries with ISO-2 codes, names and flags", () => {
     expect(countriesList).toHaveLength(20);
     expect(countriesList.map((c) => c.code)).toContain("PH");
-    expect(countriesList.find((c) => c.code === "NO")).toEqual({ code: "NO", name: "Norway", flag: "🇳🇴" });
+    expect(countriesList.find((c) => c.code === "NO")).toEqual({
+      code: "NO",
+      name: "Norway",
+      flag: "🇳🇴",
+    });
     const gb = countriesList.find((c) => c.code === "GB");
     expect(gb).toEqual({ code: "GB", name: "United Kingdom", flag: "🇬🇧" });
     expect(countriesList.map((c) => c.code)).toContain("DZ");

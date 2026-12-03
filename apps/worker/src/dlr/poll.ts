@@ -6,8 +6,8 @@ import type { Logger } from "../log.js";
 export const DEFAULT_RECEIPT_POLL_AFTER_MS = 10 * 60 * 1000;
 /** Minimum time between two polls per process. */
 export const DEFAULT_RECEIPT_POLL_EVERY_MS = 60_000;
-/** Ids asked per provider per poll. */
-export const DEFAULT_RECEIPT_POLL_LIMIT = 200;
+/** Ids asked per provider per poll: what 23Telecom looks up in one call (D5-27). */
+export const DEFAULT_RECEIPT_POLL_LIMIT = 50;
 /** After a carrier failure, leave that carrier alone for this long. */
 export const DEFAULT_RECEIPT_POLL_BACKOFF_MS = 5 * 60 * 1000;
 
@@ -50,6 +50,12 @@ export function createReceiptPollTick(deps: ReceiptPollTickDeps): () => Promise<
   let lastRunAt = Number.NEGATIVE_INFINITY;
   /** Provider name -> instant until which it is not asked, after a failure. */
   const pausedUntil = new Map<string, number>();
+  /**
+   * Provider name -> where the next poll starts in its list of waiting messages (D5-27).
+   * Without it the oldest page was asked every time: on 2 Dec 2026, 50 messages that
+   * 23Telecom kept as `sent` hid 75 failures behind them until they expired.
+   */
+  const nextOffset = new Map<string, number>();
 
   return async () => {
     const now = deps.now?.() ?? new Date();
@@ -62,7 +68,19 @@ export function createReceiptPollTick(deps: ReceiptPollTickDeps): () => Promise<
       const provider = deps.providers.get(name);
       if (!canPollReceipts(provider)) continue;
       if ((pausedUntil.get(name) ?? Number.NEGATIVE_INFINITY) > now.getTime()) continue;
-      const ids = await listMessagesAwaitingReceipt(deps.db, { provider: name, sentBefore, limit });
+      let offset = nextOffset.get(name) ?? 0;
+      let ids = await listMessagesAwaitingReceipt(deps.db, {
+        provider: name,
+        sentBefore,
+        limit,
+        offset,
+      });
+      if (ids.length === 0 && offset > 0) {
+        // Past the end of the list: start over from the oldest.
+        offset = 0;
+        ids = await listMessagesAwaitingReceipt(deps.db, { provider: name, sentBefore, limit });
+      }
+      nextOffset.set(name, 0);
       if (ids.length === 0) continue;
       total.polled += ids.length;
 
@@ -87,6 +105,9 @@ export function createReceiptPollTick(deps: ReceiptPollTickDeps): () => Promise<
         const result = await applyDeliveryReceipt(deps.db, { provider: name, receipt });
         counts[result.outcome] += 1;
       }
+      // Messages that became final leave the list, so the next page starts that much earlier.
+      // A short page was the end of the list: the next poll starts over.
+      nextOffset.set(name, ids.length < limit ? 0 : offset + ids.length - counts.applied);
       total.applied += counts.applied;
       total.ignored += counts.ignored;
       total.unknown += counts.unknown;

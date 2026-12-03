@@ -20,6 +20,7 @@ All asynchronous work goes through BullMQ on Redis (Upstash in production, a loc
 - **Idempotency.** `send` jobs are keyed by message id; a retried job finds its ledger debit and skips the second charge.
 - **Retries.** Provider submissions that fail with `retryable: true` are retried with backoff; non-retryable failures mark the message failed immediately.
 - **Pause and stop.** Pause drains the queue for the campaign without removing jobs; stop and emergency stop remove the campaign's (or organisation's) pending jobs and release reserved balance.
+- **Missing delivery reports.** A carrier's report is not guaranteed. Every minute the `scheduled-send` tick asks the carrier about `sent` messages older than 10 minutes, 50 at a time (what 23Telecom looks up in one call), and applies the final answers like a webhook. Each poll moves on to the next 50 and starts over at the end of the list, so messages the carrier keeps as pending do not hide the ones behind them (D5-27). Messages with no report at all are marked expired by the expiry sweep.
 - **Dead letters.** Jobs that exhaust their retries land in a per-queue failed set that the worker exposes on `/health` so a stuck queue is visible.
 
 ## Local development

@@ -186,6 +186,19 @@ describe("listMessagesAwaitingReceipt", () => {
     await expect(list("smpp", hoursAgo(0.5))).resolves.toEqual(["p-1"]);
     await expect(list("23telecom", hoursAgo(0.5))).resolves.toEqual([]);
   });
+
+  it("skips the first ones when given an offset, so a poll can move past messages that stay pending (D5-27)", async () => {
+    const page = (offset: number) =>
+      listMessagesAwaitingReceipt(t.db, {
+        provider: "fake",
+        sentBefore: hoursAgo(0.5),
+        limit: 2,
+        offset,
+      });
+    await expect(page(2)).resolves.toEqual(["p-1", "p-2"]);
+    await expect(page(3)).resolves.toEqual(["p-2"]);
+    await expect(page(4)).resolves.toEqual([]);
+  });
 });
 
 describe("applyDeliveryReceipt", () => {

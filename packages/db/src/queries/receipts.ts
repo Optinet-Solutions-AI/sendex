@@ -187,6 +187,11 @@ export interface AwaitingReceiptOptions {
   sentBefore: Date;
   /** At most this many ids, oldest first. Default 200. */
   limit?: number;
+  /**
+   * Skip this many first (D5-27): the poll moves through the list a page at a time, so
+   * messages that the carrier keeps reporting as pending do not hide the ones behind them.
+   */
+  offset?: number;
 }
 
 /**
@@ -212,6 +217,7 @@ export async function listMessagesAwaitingReceipt(
       ),
     )
     .orderBy(asc(acceptedAt), asc(messages.providerMessageId))
-    .limit(options.limit ?? 200);
+    .limit(options.limit ?? 200)
+    .offset(Math.max(0, options.offset ?? 0));
   return rows.flatMap((r) => (r.providerMessageId === null ? [] : [r.providerMessageId]));
 }

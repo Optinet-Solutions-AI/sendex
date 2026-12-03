@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedTrackedMessage, type TrackedMessageSeed } from "../links/test-seed.js";
 import type { LogFields, LogLevel } from "../log.js";
-import { createReceiptPollTick } from "./poll.js";
+import { createReceiptPollTick, DEFAULT_RECEIPT_POLL_LIMIT } from "./poll.js";
 
 let t: TestDb;
 let seed: TrackedMessageSeed;
@@ -152,5 +152,63 @@ describe("createReceiptPollTick", () => {
     now = new Date(T0.getTime() + 61_000);
     expect(await tick()).toEqual({ polled: 0, applied: 0, ignored: 0, unknown: 0 });
     expect(provider.asked).toHaveLength(1);
+  });
+
+  it("moves past messages the carrier still reports as pending, then starts over (D5-27)", async () => {
+    const pending = await seedTrackedMessage(t.db, { shortCode: "qrstuvwx" });
+    const failed = await seedTrackedMessage(t.db, { shortCode: "rstuvwxy" });
+    await t.db
+      .update(messages)
+      .set({
+        status: "sent",
+        providerMessageId: "q-1",
+        sentAt: new Date(T0.getTime() - 20 * MINUTE),
+      })
+      .where(eq(messages.id, pending.messageId));
+    await t.db
+      .update(messages)
+      .set({
+        status: "sent",
+        providerMessageId: "q-2",
+        sentAt: new Date(T0.getTime() - 15 * MINUTE),
+      })
+      .where(eq(messages.id, failed.messageId));
+    const at = new Date("2026-11-06T15:20:00.000Z");
+    // q-1 stays pending at the carrier for good; q-2 failed there.
+    const provider = pollingProvider(async (ids) =>
+      ids
+        .filter((id) => id === "q-2")
+        .map((providerMessageId) => ({
+          providerMessageId,
+          status: "failed",
+          errorCode: "failed",
+          at,
+        })),
+    );
+    const providers = createProviderRegistry().register("fake", provider);
+    let now = T0;
+    const tick = createReceiptPollTick({
+      db: t.db,
+      providers,
+      log: capture().log,
+      afterMs: 10 * MINUTE,
+      everyMs: MINUTE,
+      limit: 1,
+      now: () => now,
+    });
+
+    await tick();
+    now = new Date(T0.getTime() + 61_000);
+    await tick();
+    now = new Date(T0.getTime() + 122_000);
+    await tick();
+
+    expect(provider.asked).toEqual([["q-1"], ["q-2"], ["q-1"]]);
+    const [message] = await t.db.select().from(messages).where(eq(messages.id, failed.messageId));
+    expect(message).toMatchObject({ status: "failed" });
+  });
+
+  it("asks for 50 messages at a time, what 23Telecom looks up in one call", () => {
+    expect(DEFAULT_RECEIPT_POLL_LIMIT).toBe(50);
   });
 });

@@ -36,7 +36,7 @@ function nullable(value: string | undefined): string | null {
   return value === undefined || value === "" || value === "unknown" ? null : value;
 }
 
-function deviceOf(click: IngestClick, e164: string): string {
+function deviceOf(click: IngestClick, e164: string, sentAt: Date | null): string {
   if (click.device === "bot") return "bot";
   const phone = normalisePhone(e164);
   const verdict = clickVerdict({
@@ -45,13 +45,22 @@ function deviceOf(click: IngestClick, e164: string): string {
     // Only a valid two-letter country is compared; anything else counts as unknown.
     clickCountry: click.country !== undefined && COUNTRY.test(click.country) ? click.country : null,
     phoneCountry: phone.ok ? phone.country : null,
+    sentAt,
+    clickedAt: new Date(click.clickedAt),
   });
-  return verdict === "other_country" ? "bot" : verdict;
+  return verdict === "other_country" || verdict === "preview" ? "bot" : verdict;
 }
 
 function toRow(
   click: IngestClick,
-  message: { id: string; organisationId: string; campaignId: string; lapId: string; e164: string },
+  message: {
+    id: string;
+    organisationId: string;
+    campaignId: string;
+    lapId: string;
+    e164: string;
+    sentAt: Date | null;
+  },
 ): NewClick {
   return {
     organisationId: message.organisationId,
@@ -66,9 +75,10 @@ function toRow(
         : null,
     userAgent: nullable(click.userAgent),
     // Whether a person clicked (D5-13, D5-22): cloud and proxy networks, robot or carrier
-    // spam-filter browsers, desktop Linux / Windows scanners and clicks from another country
-    // than the phone's are stored as bots, so they count as previews, never as clicks.
-    device: deviceOf(click, message.e164),
+    // spam-filter browsers, desktop Linux / Windows scanners, clicks from another country
+    // than the phone's and the phone's own link preview in the first minute after the send
+    // (D5-26) are stored as bots, so they count as previews, never as clicks.
+    device: deviceOf(click, message.e164, message.sentAt),
     operator: nullable(click.asn),
   };
 }

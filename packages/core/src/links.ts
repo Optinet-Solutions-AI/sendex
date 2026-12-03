@@ -97,7 +97,16 @@ export function classifyClick(
  */
 const SCANNER_DESKTOP_PATTERN = /x11; linux x86_64|windows nt/i;
 
-export type ClickVerdict = DeviceClass | "other_country";
+/**
+ * Seconds after the send within which a click is the phone's own link preview (D5-26).
+ * Messaging apps such as Samsung Messages and Google Messages open a link by themselves to
+ * draw its preview as the SMS arrives, from the phone and its network, so nothing else tells
+ * them apart from a person. On 2 December 2026, 228 of 336 clicks came within 30 seconds of
+ * the send (none from an iPhone), and the clicks that looked like people began after a minute.
+ */
+export const LINK_PREVIEW_SECONDS = 60;
+
+export type ClickVerdict = DeviceClass | "other_country" | "preview";
 
 export interface ClickFacts {
   userAgent: string | null | undefined;
@@ -107,6 +116,10 @@ export interface ClickFacts {
   clickCountry?: string | null | undefined;
   /** Country of the phone number the SMS went to, when known. */
   phoneCountry?: string | null | undefined;
+  /** When the SMS was handed to the carrier, when known (D5-26). */
+  sentAt?: Date | null | undefined;
+  /** When the link was opened. */
+  clickedAt?: Date | null | undefined;
 }
 
 /**
@@ -115,6 +128,7 @@ export interface ClickFacts {
  * not count, and clicks from outside the target country are kept apart. In order:
  * - a cloud, hosting or proxy network, a robot or empty user agent (carrier spam filters such
  *   as `antispam/1.0.0` included), or a desktop Linux / Windows browser: `bot`;
+ * - a click less than {@link LINK_PREVIEW_SECONDS} after the send: `preview` (D5-26);
  * - a click from another country than the phone's, when both are known: `other_country`;
  * - otherwise the device class of the user agent.
  * Only the counting changes: every click is still forwarded to the offer.
@@ -124,6 +138,11 @@ export function clickVerdict(facts: ClickFacts): ClickVerdict {
   const device = classifyDevice(facts.userAgent);
   if (device === "bot" || device === "unknown") return "bot";
   if (device === "desktop" && SCANNER_DESKTOP_PATTERN.test(facts.userAgent ?? "")) return "bot";
+  if (facts.sentAt && facts.clickedAt) {
+    const seconds = (facts.clickedAt.getTime() - facts.sentAt.getTime()) / 1000;
+    // A click dated before the send means the clocks disagree: the timing says nothing then.
+    if (seconds >= 0 && seconds < LINK_PREVIEW_SECONDS) return "preview";
+  }
   const click = facts.clickCountry?.trim().toUpperCase();
   const phone = facts.phoneCountry?.trim().toUpperCase();
   if (click && phone && click !== phone) return "other_country";

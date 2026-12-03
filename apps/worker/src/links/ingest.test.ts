@@ -277,6 +277,39 @@ describe("carrier scanners and other countries (D5-22)", () => {
   });
 });
 
+describe("the phone's own link preview (D5-26)", () => {
+  async function lapAfter(shortCode: string, secondsAfterSend: number) {
+    const sentAt = new Date("2026-12-02T16:05:00.000Z");
+    const seeded = await seedTrackedMessage(t.db, { shortCode, sentAt });
+    await ingestClicks(t.db, {
+      clicks: [
+        {
+          shortCode: seeded.shortCode,
+          clickedAt: new Date(sentAt.getTime() + secondsAfterSend * 1000).toISOString(),
+          ip: "203.0.113.220",
+          userAgent: IPHONE,
+          country: "ES",
+          device: "mobile",
+          asn: "Vodafone Spain",
+        },
+      ],
+    });
+    const [lap] = await t.db
+      .select({ clicks: laps.clicks, previews: laps.previews })
+      .from(laps)
+      .where(eq(laps.id, seeded.lapId));
+    return lap;
+  }
+
+  it("counts a click within a minute of the send as a preview", async () => {
+    expect(await lapAfter("hjkmnpqr", 15)).toEqual({ clicks: 0, previews: 1 });
+  });
+
+  it("counts a later click as a person", async () => {
+    expect(await lapAfter("jkmnpqrs", 300)).toEqual({ clicks: 1, previews: 0 });
+  });
+});
+
 describe("createClickIngestHandler", () => {
   it("can be wired as the clickIngest job handler", () => {
     expectTypeOf(createClickIngestHandler(t.db)).toMatchTypeOf<JobHandler<"clickIngest">>();

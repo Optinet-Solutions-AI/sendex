@@ -122,6 +122,7 @@ describe("findMessagesByShortCodes", () => {
         campaignId,
         lapId,
         e164: "+34600000001",
+        sentAt: null,
       },
     ]);
     await expect(findMessagesByShortCodes(t.db, [])).resolves.toEqual([]);

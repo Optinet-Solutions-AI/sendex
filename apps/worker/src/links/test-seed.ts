@@ -31,7 +31,7 @@ export const LINK_TEMPLATE =
  */
 export async function seedTrackedMessage(
   db: TestDb["db"],
-  options: { shortCode?: string; withLink?: boolean } = {},
+  options: { shortCode?: string; withLink?: boolean; sentAt?: Date } = {},
 ): Promise<TrackedMessageSeed> {
   const shortCode = options.shortCode ?? "abcdefgh";
   const organisationId = await seedOrganisation(db, `org-${shortCode}`);
@@ -88,6 +88,7 @@ export async function seedTrackedMessage(
       parts: 1,
       shortCode,
       dynamicId: `dyn-${shortCode}`,
+      sentAt: options.sentAt ?? null,
       idempotencyKey: `${lap.id}:${contact.id}`,
     })
     .returning({ id: messages.id });

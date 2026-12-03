@@ -37,6 +37,7 @@ export const LIST_COUNTRY_CODES = [
   "DZ",
   "AL",
   "PH",
+  "NO",
 ] as const;
 export type ListCountry = (typeof LIST_COUNTRY_CODES)[number];
 
@@ -66,6 +67,7 @@ const COUNTRY_NAMES: Record<ListCountry, string> = {
   DZ: "Algeria",
   AL: "Albania",
   PH: "Philippines",
+  NO: "Norway",
 };
 
 /** Regional indicator pair for an ISO-2 code, e.g. "GB" -> 🇬🇧. */

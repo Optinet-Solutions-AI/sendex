@@ -31,6 +31,7 @@ export const COUNTRY_TIMEZONES: Readonly<Record<string, string>> = {
   CA: "America/Toronto",
   US: "America/New_York",
   PH: "Asia/Manila",
+  NO: "Europe/Oslo",
 };
 
 const COUNTRY_NAMES: Readonly<Record<string, string>> = {
@@ -53,6 +54,7 @@ const COUNTRY_NAMES: Readonly<Record<string, string>> = {
   CA: "Canada",
   US: "United States",
   PH: "Philippines",
+  NO: "Norway",
 };
 
 /** The zone a campaign for `country` is scheduled in; UTC for countries not in the table. */

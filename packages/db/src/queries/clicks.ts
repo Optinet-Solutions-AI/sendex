@@ -66,6 +66,8 @@ export interface ShortCodeMessage {
   lapId: string;
   /** The number the SMS went to, for the click's country check (D5-22). */
   e164: string;
+  /** When the SMS went to the carrier, for the link-preview check (D5-26). */
+  sentAt: Date | null;
 }
 
 /** The messages behind a batch of short codes; unknown codes are simply absent. */
@@ -82,6 +84,7 @@ export async function findMessagesByShortCodes(
       campaignId: messages.campaignId,
       lapId: messages.lapId,
       e164: messages.e164,
+      sentAt: messages.sentAt,
     })
     .from(messages)
     .where(inArray(messages.shortCode, [...codes]));

@@ -7,6 +7,7 @@ import {
   generateShortCode,
   isDataCentreNetwork,
   isValidShortCode,
+  LINK_PREVIEW_SECONDS,
   LINK_URL_PLACEHOLDERS,
   renderLinkUrl,
   SHORT_CODE_ALPHABET,
@@ -380,5 +381,80 @@ describe("clickVerdict: carrier scanners and other countries (D5-22)", () => {
     // in-browser check, so the bar is what the rules reach, not 100%.
     expect(realKept / realTotal).toBeGreaterThanOrEqual(0.75);
     expect(botCaught / botTotal).toBeGreaterThanOrEqual(0.93);
+  });
+});
+
+describe("clickVerdict: the phone's own link preview (D5-26)", () => {
+  const samsung =
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36";
+  const sentAt = new Date("2026-12-02T16:05:00.000Z");
+  const secondsAfterSend = (seconds: number) => new Date(sentAt.getTime() + seconds * 1000);
+
+  it("waits one minute after the send", () => {
+    expect(LINK_PREVIEW_SECONDS).toBe(60);
+  });
+
+  it("takes a click within a minute of the send for the messaging app's preview", () => {
+    expect(
+      clickVerdict({
+        userAgent: samsung,
+        network: "Virgin Media Limited",
+        sentAt,
+        clickedAt: secondsAfterSend(15),
+      }),
+    ).toBe("preview");
+    expect(
+      clickVerdict({
+        userAgent: samsung,
+        network: "Vodafone Limited",
+        sentAt,
+        clickedAt: secondsAfterSend(59),
+      }),
+    ).toBe("preview");
+  });
+
+  it("counts a click a minute or more after the send as a person", () => {
+    expect(
+      clickVerdict({
+        userAgent: samsung,
+        network: "Virgin Media Limited",
+        sentAt,
+        clickedAt: secondsAfterSend(60),
+      }),
+    ).toBe("mobile");
+  });
+
+  it("counts the click as before when the send time is not known", () => {
+    expect(
+      clickVerdict({
+        userAgent: samsung,
+        network: "Virgin Media Limited",
+        sentAt: null,
+        clickedAt: secondsAfterSend(5),
+      }),
+    ).toBe("mobile");
+    expect(clickVerdict({ userAgent: samsung, network: "Virgin Media Limited" })).toBe("mobile");
+  });
+
+  it("does not trust a click dated before the send: the clocks disagree", () => {
+    expect(
+      clickVerdict({
+        userAgent: samsung,
+        network: "Virgin Media Limited",
+        sentAt,
+        clickedAt: secondsAfterSend(-5),
+      }),
+    ).toBe("mobile");
+  });
+
+  it("still calls a scanner a bot, whenever it came", () => {
+    expect(
+      clickVerdict({
+        userAgent: "antispam/1.0.0",
+        network: "EE Limited",
+        sentAt,
+        clickedAt: secondsAfterSend(5),
+      }),
+    ).toBe("bot");
   });
 });
